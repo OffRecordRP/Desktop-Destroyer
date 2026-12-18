@@ -1,0 +1,52 @@
+# Wreckspace
+
+A modern desktop destroyer for Windows. It takes a snapshot of your screen, lays it over everything as a
+borderless fullscreen overlay, and lets you wreck it. Your real desktop, files and windows are never touched:
+press **Esc** and everything is exactly as it was.
+
+## Tools
+
+| Key | Tool | What it does |
+| --- | --- | --- |
+| P | People | Drop little stick figures. They walk along window edges, fall through holes you cut, panic, and talk. Grab one to throw it. Right-click drops a crowd. |
+| 1 | Hammer | Cracks the glass. Hit the same spot again and again to punch the pieces out. |
+| 2 | Machine gun | Hold to fire. Bullet holes, sparks, recoil spread, and brass casings that pile up on the floor. |
+| 3 | Flamethrower | Hold to scorch. Linger and the screen burns through with glowing edges. Sets people on fire. |
+| 4 | Chainsaw | Hold and drag to cut the screen open. Cuts through people too. |
+| 5 | Laser | Hold and sweep to slice molten lines. |
+| 6 | Spray paint | Hold to spray, paint runs and drips. Scroll or right-click to change colour. Paints people. |
+| 7 | Stamp | Stamps a verdict on whatever is under it. |
+| 8 | Termites | Release a colony that eats the screen. |
+| 9 | Explosives | Click for a timed charge, right-click for a remote one, **Space** detonates remotes. Real debris physics, chain reactions. |
+| 0 | Shatter | The finale. The whole screen breaks away. |
+
+**R** restores the desktop, **S** saves a screenshot to `Pictures\Wreckspace`, **M** mutes, **Tab** hides the dock
+(it also tucks itself away while you play; move to the bottom edge to bring it back), **Esc** quits.
+
+Gore warning: people bleed, break apart and splat. It is cartoon stick-figure gore, but there is a lot of it.
+
+## Run it
+
+Download `Wreckspace.exe` from the releases (portable, no install) and double-click it.
+
+From source (Node 20+):
+
+```
+npm install
+node node_modules/electron/install.js
+npm start
+```
+
+Build the portable exe with `npm run dist` (output in `dist\`).
+
+## Self-test
+
+`electron . --selftest=<folder> --fake` runs every tool against a drawn stand-in desktop in a hidden offscreen
+window, checks the results (holes cut, debris settled, people killed, sound levels) and saves frames to the folder.
+Leave out `--fake` to run it against a real capture of your screen.
+
+## Notes
+
+- Only the primary monitor is captured and covered.
+- All sounds are generated in code; see `sources.txt`.
+- MIT licence.

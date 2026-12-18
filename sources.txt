@@ -1,0 +1,29 @@
+Wreckspace - asset sources
+==========================
+
+Audio
+-----
+No recorded or downloaded audio files are used. Every sound is synthesised at
+runtime in src/audio.js with the Web Audio API, from physical building blocks:
+
+- filtered white / pink / brown noise bursts (impacts, cracks, flame roar, spray hiss)
+- modal resonators: inharmonic partials with separate decays, the way struck
+  glass, brass casings and ball bearings ring (glass tinkle, shell tink, spray rattle)
+- pitch-dropping sine bodies for low thumps (hammer, explosion, landing)
+- a procedurally generated room impulse response fed to a ConvolverNode (reverb)
+- a waveshaped two-stroke pulse train for the chainsaw engine
+
+Licence: written for this project, MIT like the rest of the code.
+
+Images and icons
+----------------
+- Tool icons: hand-drawn SVG paths in src/icons.js, made for this project.
+- Stamps, stick figures, charges, chainsaw, hammer, sparks, smoke, debris: drawn
+  in code with the Canvas 2D API.
+- The "inside of the screen" circuit backdrop: generated in code at startup.
+- The stand-in desktop used by the self-test: drawn in code.
+
+Fonts
+-----
+Uses fonts already installed with Windows (Segoe UI, Arial Black, Consolas).
+None are bundled.

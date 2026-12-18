@@ -1,0 +1,35 @@
+{
+  "name": "wreckspace",
+  "productName": "Wreckspace",
+  "version": "1.0.0",
+  "description": "Wreck a snapshot of your own desktop with tools and weapons. Your real desktop is never touched.",
+  "main": "src/main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.local.wreckspace",
+    "productName": "Wreckspace",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Wreckspace.exe"
+    },
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
