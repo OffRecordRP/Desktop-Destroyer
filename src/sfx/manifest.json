@@ -1,0 +1,149 @@
+{
+ "hammer": [
+  "hammer_0.ogg",
+  "hammer_1.ogg",
+  "hammer_2.ogg",
+  "hammer_3.ogg",
+  "hammer_4.ogg"
+ ],
+ "glasshit": [
+  "glasshit_0.ogg",
+  "glasshit_1.ogg",
+  "glasshit_2.ogg",
+  "glasshit_3.ogg",
+  "glasshit_4.ogg"
+ ],
+ "punch": [
+  "punch_0.ogg",
+  "punch_1.ogg",
+  "punch_2.ogg",
+  "punch_3.ogg",
+  "punch_4.ogg"
+ ],
+ "impact": [
+  "impact_0.ogg",
+  "impact_1.ogg",
+  "impact_2.ogg",
+  "impact_3.ogg",
+  "impact_4.ogg",
+  "impact_5.ogg"
+ ],
+ "shell": [
+  "shell_0.ogg",
+  "shell_1.ogg",
+  "shell_2.ogg",
+  "shell_3.ogg",
+  "shell_4.ogg"
+ ],
+ "debris": [
+  "debris_0.ogg",
+  "debris_1.ogg",
+  "debris_2.ogg",
+  "debris_3.ogg",
+  "debris_4.ogg",
+  "debris_5.ogg",
+  "debris_6.ogg",
+  "debris_7.ogg"
+ ],
+ "debrisbig": [
+  "debrisbig_0.ogg",
+  "debrisbig_1.ogg",
+  "debrisbig_2.ogg",
+  "debrisbig_3.ogg",
+  "debrisbig_4.ogg"
+ ],
+ "plant": [
+  "plant_0.ogg",
+  "plant_1.ogg",
+  "plant_2.ogg",
+  "plant_3.ogg"
+ ],
+ "chew": [
+  "chew_0.ogg",
+  "chew_1.ogg",
+  "chew_2.ogg",
+  "chew_3.ogg",
+  "chew_4.ogg"
+ ],
+ "splat": [
+  "splat_0.ogg",
+  "splat_1.ogg",
+  "splat_2.ogg",
+  "splat_3.ogg",
+  "splat_4.ogg",
+  "splat_5.ogg",
+  "splat_6.ogg"
+ ],
+ "thud": [
+  "thud_0.ogg",
+  "thud_1.ogg",
+  "thud_2.ogg",
+  "thud_3.ogg",
+  "thud_4.ogg"
+ ],
+ "click": [
+  "click_0.ogg"
+ ],
+ "gun": [
+  "gun_0.ogg",
+  "gun_1.ogg",
+  "gun_2.ogg",
+  "gun_3.ogg",
+  "gun_4.ogg",
+  "gun_5.ogg",
+  "gun_6.ogg",
+  "gun_7.ogg"
+ ],
+ "explode": [
+  "explode_0.ogg",
+  "explode_1.ogg",
+  "explode_2.ogg",
+  "explode_3.ogg"
+ ],
+ "shatter": [
+  "shatter_0.ogg",
+  "shatter_1.ogg",
+  "shatter_2.ogg"
+ ],
+ "stamp": [
+  "stamp_0.ogg",
+  "stamp_1.ogg",
+  "stamp_2.ogg",
+  "stamp_3.ogg",
+  "stamp_4.ogg"
+ ],
+ "snap": [
+  "snap_0.ogg",
+  "snap_1.ogg",
+  "snap_2.ogg",
+  "snap_3.ogg",
+  "snap_4.ogg",
+  "snap_5.ogg"
+ ],
+ "crackle": [
+  "crackle_0.ogg",
+  "crackle_1.ogg",
+  "crackle_2.ogg",
+  "crackle_3.ogg"
+ ],
+ "sizzle": [
+  "sizzle_0.ogg",
+  "sizzle_1.ogg",
+  "sizzle_2.ogg"
+ ],
+ "ignite": [
+  "ignite.ogg"
+ ],
+ "loop_flame": [
+  "loop_flame.ogg"
+ ],
+ "loop_crackle": [
+  "loop_crackle.ogg"
+ ],
+ "loop_saw": [
+  "loop_saw.ogg"
+ ],
+ "loop_spray": [
+  "loop_spray.ogg"
+ ]
+}

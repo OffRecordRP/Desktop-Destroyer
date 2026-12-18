@@ -1,4 +1,6 @@
-// Every sound is built here at runtime from filtered noise, modal resonators and room reverb.
+// Sounds are real recordings (src/sfx, see sources.txt) played with small pitch and level changes through a
+// generated room reverb. The laser and the bomb beep are electronic and built here; the noise and resonator
+// versions of every other sound remain only as a fallback while the recordings load or if one fails.
 const Sfx = (() => {
   let ctx = null;
   let master = null;
@@ -14,6 +16,51 @@ const Sfx = (() => {
   let meterBuf = null;
 
   const rand = (a, b) => a + Math.random() * (b - a);
+  const samples = {};
+  const lastPick = {};
+
+  async function loadSamples() {
+    if (!window.host || !host.sfx) return;
+    const { manifest, files } = await host.sfx();
+    await Promise.all(Object.entries(manifest).map(async ([group, list]) => {
+      const bufs = [];
+      for (const f of list) {
+        try {
+          const bytes = files[f];
+          bufs.push(await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)));
+        } catch (e) {
+          console.log(`sound ${f} failed to decode: ${e.message}`);
+        }
+      }
+      if (bufs.length) samples[group] = bufs;
+    }));
+  }
+
+  function pick(group) {
+    const list = samples[group];
+    if (!list) return null;
+    let i = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && i === lastPick[group]) i = (i + 1) % list.length;
+    lastPick[group] = i;
+    return list[i];
+  }
+
+  // Plays one variant of a recorded sound. Returns false when it is not loaded, so callers fall back.
+  function play(group, x, { gain = 1, rate = 1, jitter = 0.05, send = 0.25, t = 0, lowpass = 0, dest = null } = {}) {
+    const buf = pick(group);
+    if (!buf) return false;
+    const at = ctx.currentTime + t;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (1 + rand(-jitter, jitter));
+    const g = ctx.createGain();
+    g.gain.value = gain * rand(0.88, 1.06);
+    let node = src.connect(g);
+    if (lowpass) node = node.connect(filt('lowpass', lowpass));
+    node.connect(dest || out(x, send));
+    src.start(at);
+    return true;
+  }
 
   function makeNoise(kind, seconds) {
     const len = Math.floor(ctx.sampleRate * seconds);
@@ -92,6 +139,7 @@ const Sfx = (() => {
     buffers.white = makeNoise('white', 2);
     buffers.pink = makeNoise('pink', 3);
     buffers.brown = makeNoise('brown', 3);
+    loadSamples().catch((e) => console.log(`sounds failed to load: ${e.message}`));
   }
 
   function resume() {
@@ -195,7 +243,7 @@ const Sfx = (() => {
     }
   }
 
-  const api = {
+  const synth = {
     hammer(x, power) {
       if (!ctx) return;
       const d = out(x, 0.3);
@@ -351,6 +399,108 @@ const Sfx = (() => {
     },
   };
 
+  const recorded = {
+    hammer(x, power) {
+      if (!play('hammer', x, { gain: 0.55 + power * 0.25, send: 0.3, rate: 1.05 - power * 0.1 })) return false;
+      play('glasshit', x, { gain: 0.3 + power * 0.25, send: 0.3, t: 0.004 });
+      if (power > 0.6) play('debris', x, { gain: 0.25, t: rand(0.05, 0.12), send: 0.3 });
+      return true;
+    },
+    punch(x) {
+      if (!play('punch', x, { gain: 0.7, send: 0.4 })) return false;
+      play('shatter', x, { gain: 0.35, send: 0.4, rate: 1.15 });
+      return true;
+    },
+    gun(x) {
+      return play('gun', x, { gain: 0.75, send: 0.38, jitter: 0.04 });
+    },
+    impact(x) {
+      if (!throttle('impact', 25)) return true;
+      return play('impact', x, { gain: 0.22, send: 0.15, rate: 1.1, jitter: 0.12 });
+    },
+    shell(x) {
+      if (!throttle('shell', 30)) return true;
+      return play('shell', x, { gain: 0.16, send: 0.2, rate: 1.7, jitter: 0.1 });
+    },
+    debris(x, mass) {
+      if (!throttle('debris', 45)) return true;
+      const m = Math.min(1, mass);
+      return play(m > 0.55 ? 'debrisbig' : 'debris', x, { gain: 0.15 + m * 0.35, send: 0.25, rate: 1.25 - m * 0.35, jitter: 0.1 });
+    },
+    stamp(x) {
+      return play('stamp', x, { gain: 0.8, send: 0.2, rate: 0.85 });
+    },
+    plant(x) {
+      if (!play('plant', x, { gain: 0.3, send: 0.15, rate: 1.3 })) return false;
+      play('click', x, { gain: 0.25, t: 0.03, send: 0.1 });
+      return true;
+    },
+    explode(x, size = 1) {
+      if (!play('explode', x, { gain: 0.9 + size * 0.1, send: 0.55, rate: 1.05 - size * 0.12, jitter: 0.04 })) return false;
+      play('debrisbig', x, { gain: 0.35, t: rand(0.35, 0.6), send: 0.4 });
+      play('debris', x, { gain: 0.25, t: rand(0.6, 1.0), send: 0.4 });
+      return true;
+    },
+    crackle(x) {
+      if (!throttle('crackle', 60)) return true;
+      return play('crackle', x, { gain: 0.35, send: 0.3, jitter: 0.1 });
+    },
+    shatter() {
+      if (!play('shatter', null, { gain: 0.95, send: 0.6, rate: 0.92 })) return false;
+      play('shatter', -width, { gain: 0.6, send: 0.6, t: 0.12, rate: 1.05 });
+      play('shatter', width * 2, { gain: 0.6, send: 0.6, t: 0.22, rate: 0.98 });
+      play('debrisbig', null, { gain: 0.5, t: 0.9, send: 0.6 });
+      for (let i = 0; i < 26; i++) {
+        const t = 0.6 + Math.pow(Math.random(), 0.8) * 3.6;
+        const fade = 1 - t / 4.6;
+        play(Math.random() < 0.7 ? 'glasshit' : 'debris', rand(0, width), { gain: rand(0.12, 0.3) * fade, t, send: 0.5, rate: rand(1, 1.35) });
+      }
+      return true;
+    },
+    chew(x, amount) {
+      if (!throttle('chew', 35)) return true;
+      return play('chew', x, { gain: Math.min(0.1, 0.03 + amount * 0.004), send: 0.05, rate: 2.2, jitter: 0.15 });
+    },
+    click() {
+      return play('click', null, { gain: 0.25, send: 0, rate: 1.4 });
+    },
+    splat(x, size = 0.5) {
+      if (!throttle('splat', 40)) return true;
+      const s = Math.max(0.2, Math.min(1, size));
+      return play('splat', x, { gain: 0.3 + s * 0.45, send: 0.22, rate: 1.15 - s * 0.3, lowpass: 2600, jitter: 0.1 });
+    },
+    snap(x, wet = 1) {
+      if (!throttle('snap', 30)) return true;
+      if (!play('snap', x, { gain: 0.45, send: 0.18, jitter: 0.1 })) return false;
+      if (wet > 0) play('splat', x, { gain: 0.15 * wet, send: 0.15, rate: 1.4, lowpass: 1800, t: 0.005 });
+      return true;
+    },
+    thud(x) {
+      if (!throttle('thud', 60)) return true;
+      return play('thud', x, { gain: 0.3, send: 0.12, jitter: 0.1 });
+    },
+    ignite(x) {
+      if (!throttle('ignite', 120)) return true;
+      return play('ignite', x, { gain: 0.55, send: 0.3 });
+    },
+    sizzle(x) {
+      if (!throttle('sizzle', 70)) return true;
+      return play('sizzle', x, { gain: 0.18, send: 0.1, jitter: 0.15 });
+    },
+  };
+
+  const fellBack = new Set();
+  const api = { beep: (...a) => ctx && synth.beep(...a) };
+  for (const name of Object.keys(synth)) {
+    if (name === 'beep') continue;
+    api[name] = (...a) => {
+      if (!ctx) return;
+      if (recorded[name] && recorded[name](...a)) return;
+      fellBack.add(name);
+      synth[name](...a);
+    };
+  }
+
   // Continuous sources: started on press, faded on release.
   function loopNode(name, build) {
     if (!ctx) return null;
@@ -363,7 +513,7 @@ const Sfx = (() => {
     const s = ctx.createGain();
     s.gain.value = 0.25;
     pan.connect(s).connect(wet);
-    const parts = build(g);
+    const parts = (recordedLoops[name] && recordedLoops[name](g)) || build(g);
     loops[name] = { g, pan, parts, on: false };
     return loops[name];
   }
@@ -384,6 +534,39 @@ const Sfx = (() => {
     f.Q.value = Q;
     return f;
   }
+
+  function sampleLoop(group, dest, gain = 1, rate = 1) {
+    const buf = samples[group] && samples[group][0];
+    if (!buf) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(dest);
+    src.start(ctx.currentTime, Math.random() * buf.duration);
+    return src;
+  }
+
+  const recordedLoops = {
+    flame(g) {
+      const roar = sampleLoop('loop_flame', g, 1.6, 0.9);
+      if (!roar) return null;
+      sampleLoop('loop_crackle', g, 0.8);
+      return { level: 0.7 };
+    },
+    saw(g) {
+      const lp = filt('lowpass', 9000);
+      lp.connect(g);
+      const eng = sampleLoop('loop_saw', lp, 1.1);
+      if (!eng) return null;
+      return { rate: eng.playbackRate, lp, grind: ctx.createGain(), level: 0.6 };
+    },
+    spray(g) {
+      return sampleLoop('loop_spray', g, 0.9) ? { level: 0.45 } : null;
+    },
+  };
 
   const builders = {
     flame(g) {
@@ -484,7 +667,8 @@ const Sfx = (() => {
       l.on = true;
       l.g.gain.cancelScheduledValues(ctx.currentTime);
       l.g.gain.setTargetAtTime(l.parts.level, ctx.currentTime, 0.03);
-      if (name === 'saw') l.parts.eng.frequency.setTargetAtTime(118, ctx.currentTime, 0.12);
+      if (name === 'saw' && l.parts.eng) l.parts.eng.frequency.setTargetAtTime(118, ctx.currentTime, 0.12);
+      if (name === 'saw' && l.parts.rate) l.parts.rate.setTargetAtTime(1, ctx.currentTime, 0.15);
       if (name === 'spray') {
         const d = out(x, 0.1);
         for (let i = 0; i < 3; i++) modes({ t: i * 0.06, base: rand(3200, 4200), ratios: [1, 2.3], decay: 0.05, gain: 0.04, dest: d });
@@ -498,8 +682,12 @@ const Sfx = (() => {
     if (!l || !l.on) return;
     l.pan.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, (x / width) * 2 - 1)), ctx.currentTime, 0.05);
     if (name === 'saw') {
-      l.parts.grind.gain.setTargetAtTime(intensity * 0.3, ctx.currentTime, 0.04);
-      l.parts.eng.frequency.setTargetAtTime(118 - intensity * 22, ctx.currentTime, 0.08);
+      l.parts.grind.gain.setTargetAtTime(intensity * (l.parts.rate ? 0.12 : 0.3), ctx.currentTime, 0.04);
+      if (l.parts.eng) l.parts.eng.frequency.setTargetAtTime(118 - intensity * 22, ctx.currentTime, 0.08);
+      if (l.parts.rate) {
+        l.parts.rate.setTargetAtTime(1 - intensity * 0.14, ctx.currentTime, 0.08);
+        l.parts.lp.frequency.setTargetAtTime(9000 - intensity * 4500, ctx.currentTime, 0.08);
+      }
     }
   };
 
@@ -510,7 +698,8 @@ const Sfx = (() => {
     l.g.gain.cancelScheduledValues(ctx.currentTime);
     l.g.gain.setTargetAtTime(0.0001, ctx.currentTime, name === 'flame' ? 0.12 : 0.05);
     if (name === 'saw') {
-      l.parts.eng.frequency.setTargetAtTime(62, ctx.currentTime, 0.2);
+      if (l.parts.eng) l.parts.eng.frequency.setTargetAtTime(62, ctx.currentTime, 0.2);
+      if (l.parts.rate) l.parts.rate.setTargetAtTime(0.7, ctx.currentTime, 0.2);
       l.parts.grind.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
     }
   };
@@ -525,5 +714,5 @@ const Sfx = (() => {
     return m;
   }
 
-  return Object.assign(api, { init, resume, setWidth, toggleMute, peak, isMuted: () => muted });
+  return Object.assign(api, { init, resume, setWidth, toggleMute, peak, isMuted: () => muted, loaded: () => Object.keys(samples).length, fellBack: () => [...fellBack] });
 })();

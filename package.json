@@ -26,10 +26,16 @@
     "directories": {
       "buildResources": "build",
       "output": "dist"
-    }
+    },
+    "asarUnpack": [
+      "**/*.node"
+    ]
   },
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
   }
 }

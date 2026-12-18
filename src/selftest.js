@@ -1,5 +1,6 @@
 (() => {
-  if (!new URLSearchParams(location.search).has('selftest')) return;
+  const q0 = new URLSearchParams(location.search);
+  if (!q0.has('selftest') || q0.has('bench')) return;
 
   const errors = [];
   const fails = [];
@@ -217,6 +218,8 @@
     await snap('18_reset');
     check(W.alphaAt(600, 500) === 255 && W.alphaAt(1500, 700) === 255, 'reset restored the desktop');
 
+    check(Sfx.loaded() === 24, `all 24 recorded sound groups loaded (${Sfx.loaded()})`);
+    check(Sfx.fellBack().length === 0, `every sound played a recording, none fell back (${Sfx.fellBack().join(',')})`);
     check(errors.length === 0, `no script errors ${errors.join(' | ')}`);
     host.log(fails.length ? `SELFTEST FAIL ${fails.length}` : 'SELFTEST PASS');
     key('Escape');

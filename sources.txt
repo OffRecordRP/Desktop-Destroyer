@@ -3,17 +3,43 @@ Wreckspace - asset sources
 
 Audio
 -----
-No recorded or downloaded audio files are used. Every sound is synthesised at
-runtime in src/audio.js with the Web Audio API, from physical building blocks:
+The sounds in src/sfx are cut, trimmed, level-matched and looped from real recordings
+(tools: ffmpeg and numpy; script kept out of the repo). In the game each sound picks
+one of several takes and varies pitch and level slightly, through a room reverb made
+in code. Only two sounds are made in code: the laser hum and the bomb timer beep,
+which are electronic sounds by nature. The older noise-and-resonator versions in
+src/audio.js are used only if a recording fails to load.
 
-- filtered white / pink / brown noise bursts (impacts, cracks, flame roar, spray hiss)
-- modal resonators: inharmonic partials with separate decays, the way struck
-  glass, brass casings and ball bearings ring (glass tinkle, shell tink, spray rattle)
-- pitch-dropping sine bodies for low thumps (hammer, explosion, landing)
-- a procedurally generated room impulse response fed to a ConvolverNode (reverb)
-- a waveshaped two-stroke pulse train for the chainsaw engine
+CC0 (public domain dedication)
+- Kenney, "Impact Sounds" 1.0, https://kenney.nl/assets/impact-sounds
+  (hammer, glasshit, punch, impact, shell, debris, debrisbig, plant, chew, splat, thud)
+- Kenney, "RPG Audio", https://kenney.nl/assets/rpg-audio  (click: metalClick)
 
-Licence: written for this project, MIT like the rest of the code.
+Public domain, Wikimedia Commons
+- "Gunshots 8.ogg" by aradlaw: https://commons.wikimedia.org/wiki/File:Gunshots_8.ogg  (gun)
+- "Explosion 10.ogg" by tcpp: https://commons.wikimedia.org/wiki/File:Explosion_10.ogg  (explode)
+- "Explosion-LS100155.ogg", "Explosions-LS100150.ogg", "Explosions-LS100152.ogg" by Fg2:
+  https://commons.wikimedia.org/wiki/File:Explosion-LS100155.ogg  (explode)
+  https://commons.wikimedia.org/wiki/File:Explosions-LS100150.ogg
+  https://commons.wikimedia.org/wiki/File:Explosions-LS100152.ogg
+- "Chainsaw 6.ogg" by ezwa: https://commons.wikimedia.org/wiki/File:Chainsaw_6.ogg  (loop_saw)
+- "Can of compressed air.ogg" by stilgar:
+  https://commons.wikimedia.org/wiki/File:Can_of_compressed_air.ogg  (loop_spray)
+- "Bones breaking wood fire ice crackling.ogg" by stephan:
+  https://commons.wikimedia.org/wiki/File:Bones_breaking_wood_fire_ice_crackling.ogg
+  (snap, crackle, loop_crackle)
+
+CC BY, Wikimedia Commons (attribution required; credit given here and in the README)
+- "Glass breaking (Gravity Sound).wav", "Glass breaking 2 ...", "Glass breaking 3 ..." by
+  Gravity Sound, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Glass_breaking_(Gravity_Sound).wav  (shatter)
+- "Rubber seal dabbed on ink pad.ogg" by Subhashish Panigrahi, CC BY 3.0:
+  https://commons.wikimedia.org/wiki/File:Rubber_seal_dabbed_on_ink_pad.ogg  (stamp)
+- "WWS Goldsmithweldingwithablowtorch.ogg" by Work With Sounds / Werstas, CC BY 4.0:
+  https://commons.wikimedia.org/wiki/File:WWS_Goldsmithweldingwithablowtorch.ogg  (loop_flame, ignite)
+- "WWS Fireoftheforge.ogg" by Work With Sounds / La Fonderie, CC BY 4.0:
+  https://commons.wikimedia.org/wiki/File:WWS_Fireoftheforge.ogg  (sizzle)
+
+All edits (cuts, filtering, normalising, loop crossfades) were made for this project.
 
 Images and icons
 ----------------

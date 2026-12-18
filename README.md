@@ -1,8 +1,8 @@
 # Wreckspace
 
-A modern desktop destroyer for Windows. It takes a snapshot of your screen, lays it over everything as a
-borderless fullscreen overlay, and lets you wreck it. Your real desktop, files and windows are never touched:
-press **Esc** and everything is exactly as it was.
+A modern desktop destroyer for Windows. It lays a see-through fullscreen layer over your live desktop, so videos
+keep playing and clocks keep ticking under the cracks, and lets you wreck it. Your real desktop, files and windows
+are never touched: press **Esc** and everything is exactly as it was.
 
 ## Tools
 
@@ -47,6 +47,9 @@ Leave out `--fake` to run it against a real capture of your screen.
 
 ## Notes
 
-- Only the primary monitor is captured and covered.
-- All sounds are generated in code; see `sources.txt`.
+- Only the primary monitor is covered.
+- Live mode needs Windows 10 2004 or newer. Start with `--snapshot` to wreck a still screenshot instead.
+- Sounds are real recordings (CC0, public domain and CC BY). Credits: glass breaking by Gravity Sound,
+  rubber stamp by Subhashish Panigrahi, blowtorch and forge fire by Work With Sounds (Werstas, La Fonderie),
+  impacts by Kenney. Full list in `sources.txt`.
 - MIT licence.

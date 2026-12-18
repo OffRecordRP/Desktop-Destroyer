@@ -8,7 +8,7 @@
   const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 
   const view = document.getElementById('view');
-  const vctx = view.getContext('2d', { alpha: false });
+  let vctx = null;
   const dockEl = document.getElementById('dock');
   const labelEl = document.getElementById('label');
   const hintEl = document.getElementById('hint');
@@ -17,6 +17,25 @@
 
   let W = 0, H = 0, K = 1, SX = 1;
   let substrate, base, bctx, rubble, rctx, gore, gctx, original;
+  // Live mode: the window is see-through and the real desktop shows under it. base holds only
+  // damage, pit holds the circuit board inside holes, and pixels come from a capture stream.
+  let live = false, liveSim = false, pit = null, pctx = null, pitPat = null, deskVideo = null, desk = null, deskAt = -1;
+  const atop = () => (live ? 'source-over' : 'source-atop');
+  function deskSource() {
+    if (liveSim || !deskVideo || deskVideo.readyState < 2 || !deskVideo.videoWidth) return original;
+    if (deskVideo.videoWidth === W && deskVideo.videoHeight === H) return deskVideo;
+    if (deskAt !== now) {
+      desk.getContext('2d').drawImage(deskVideo, 0, 0, W, H);
+      deskAt = now;
+    }
+    return desk;
+  }
+  function chunkSources(all) {
+    if (!live) return all ? [base, rubble] : [base];
+    const src = [deskSource(), base, [pit, 'destination-out']];
+    if (all) src.push(rubble);
+    return src;
+  }
   let people = null;
   let solid = null;
   let ledges = [];
@@ -45,6 +64,14 @@
     c.width = Math.max(1, Math.ceil(w));
     c.height = Math.max(1, Math.ceil(h));
     return c;
+  }
+
+  const prof = { on: false, rows: [], cur: null, t: 0 };
+  function pmark(name) {
+    if (!prof.on) return;
+    const n = performance.now();
+    prof.cur[name] = (prof.cur[name] || 0) + n - prof.t;
+    prof.t = n;
   }
 
   function later(sec, fn) {
@@ -337,6 +364,12 @@
     bctx.arc(x, y, r, 0, TAU);
     bctx.fill();
     bctx.globalCompositeOperation = 'source-over';
+    if (pctx) {
+      pctx.fillStyle = pitPat;
+      pctx.beginPath();
+      pctx.arc(x, y, r, 0, TAU);
+      pctx.fill();
+    }
   }
 
   function irregular(x, y, r, n, jit) {
@@ -362,9 +395,14 @@
     polyPath(bctx, pts);
     bctx.fill();
     bctx.globalCompositeOperation = 'source-over';
+    if (pctx) {
+      pctx.fillStyle = pitPat;
+      polyPath(pctx, pts);
+      pctx.fill();
+    }
   }
   function stain(x, y, r, rgb, a) {
-    bctx.globalCompositeOperation = 'source-atop';
+    bctx.globalCompositeOperation = atop();
     const g = bctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, `rgba(${rgb},${a})`);
     g.addColorStop(0.55, `rgba(${rgb},${a * 0.55})`);
@@ -392,7 +430,7 @@
 
   function cracks(x, y, R, rays, ctx = bctx) {
     ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
+    ctx.globalCompositeOperation = ctx === bctx ? atop() : 'source-atop';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const n = rays || rint(8, 13);
@@ -458,7 +496,7 @@
   function bulletHole(x, y) {
     const r = rnd(6, 8) * K;
     bctx.save();
-    bctx.globalCompositeOperation = 'source-atop';
+    bctx.globalCompositeOperation = atop();
     const g = bctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
     g.addColorStop(0, 'rgba(0,0,0,0.95)');
     g.addColorStop(0.3, 'rgba(12,12,12,0.75)');
@@ -520,7 +558,16 @@
     polyPath(c, pts);
     c.save();
     c.clip();
-    for (const s of sources) c.drawImage(s, 0, 0);
+    const sx0 = Math.max(0, minx), sy0 = Math.max(0, miny);
+    const sw = Math.min(W, minx + cv.width) - sx0, sh = Math.min(H, miny + cv.height) - sy0;
+    if (sw > 0 && sh > 0) {
+      for (const s of sources) {
+        const [img, op] = Array.isArray(s) ? s : [s, 'source-over'];
+        c.globalCompositeOperation = op;
+        c.drawImage(img, sx0, sy0, sw, sh, sx0, sy0, sw, sh);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
     c.restore();
     if (edge) {
       c.globalCompositeOperation = 'source-atop';
@@ -539,8 +586,23 @@
       vx: 0, vy: 0, a: 0, va: 0,
       verts: pts.map(([x, y]) => [x - cx, y - cy]),
       mass: area / (90 * K * 90 * K),
-      rest: 0, floor: true, delay: 0, hit: 0,
+      rest: 0, floor: true, delay: 0, hit: 0, sh: null,
     };
+  }
+
+  // Soft drop shadow baked once per chunk, instead of a live shadowBlur every frame.
+  function chunkShadow(d) {
+    const pad = Math.ceil(14 * K);
+    const c = makeCanvas(d.cv.width + pad * 2, d.cv.height + pad * 2);
+    const g = c.getContext('2d');
+    g.filter = `blur(${Math.round(6 * K)}px)`;
+    g.drawImage(d.cv, pad, pad);
+    g.filter = 'none';
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(0, 0, c.width, c.height);
+    d.sh = c;
+    d.shPad = pad;
   }
 
   function bakeChunk(d) {
@@ -862,7 +924,7 @@
       pieces.push(poly);
     }
     for (const poly of pieces) {
-      const d = makeChunk(poly, [base]);
+      const d = makeChunk(poly, chunkSources(false));
       const dx = d.x - x, dy = d.y - y;
       const len = Math.hypot(dx, dy) || 1;
       const sp = rnd(500, 1250) * K * scale;
@@ -873,7 +935,7 @@
     }
     cutPoly(outer);
     bctx.save();
-    bctx.globalCompositeOperation = 'source-atop';
+    bctx.globalCompositeOperation = atop();
     bctx.lineJoin = 'round';
     bctx.strokeStyle = 'rgba(10,4,0,0.8)';
     bctx.lineWidth = 9 * K;
@@ -926,7 +988,7 @@
     const n = outer.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      const d = makeChunk([[x + rnd(-4, 4) * K, y + rnd(-4, 4) * K], outer[i], outer[j]], [base]);
+      const d = makeChunk([[x + rnd(-4, 4) * K, y + rnd(-4, 4) * K], outer[i], outer[j]], chunkSources(false));
       d.vx = (d.x - x) * rnd(3, 7);
       d.vy = (d.y - y) * rnd(2, 5) + rnd(50, 200) * K;
       d.va = rnd(-5, 5);
@@ -1247,7 +1309,7 @@
         const col = SPRAY_COLORS[sprayColor];
         people.paint(x, y, 22 * K, col);
         bctx.save();
-        bctx.globalCompositeOperation = 'source-atop';
+        bctx.globalCompositeOperation = atop();
         bctx.fillStyle = col;
         bctx.globalAlpha = 0.06;
         bctx.beginPath();
@@ -1292,7 +1354,7 @@
         people.hit(x, y, 'stamp', 40 * K);
         const s = stampNext || nextStamp();
         bctx.save();
-        bctx.globalCompositeOperation = 'source-atop';
+        bctx.globalCompositeOperation = atop();
         bctx.globalAlpha = 0.9;
         bctx.translate(x, y);
         bctx.rotate(s.rot);
@@ -1384,7 +1446,7 @@
       }
     }
     people.shatter();
-    const srcs = [base, rubble, gore];
+    const srcs = chunkSources(true);
     const maxD = Math.hypot(W, H);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -1406,6 +1468,7 @@
     bctx.clearRect(0, 0, W, H);
     rctx.clearRect(0, 0, W, H);
     gctx.clearRect(0, 0, W, H);
+    if (pctx) pctx.drawImage(substrate, 0, 0);
     solid.v.fill(0);
     embers.length = 0;
     trails.length = 0;
@@ -1548,7 +1611,7 @@
           chewing++;
           if (Math.random() < 0.15) {
             bctx.save();
-            bctx.globalCompositeOperation = 'source-atop';
+            bctx.globalCompositeOperation = atop();
             bctx.fillStyle = 'rgba(70,46,20,0.6)';
             const bx = t.x - Math.cos(t.h) * 10 * K + rnd(-5, 5) * K, by = t.y - Math.sin(t.h) * 10 * K + rnd(-5, 5) * K;
             bctx.fillRect(bx, by, 1.4 * K, 1.4 * K);
@@ -1632,7 +1695,7 @@
       const step = d.v * (1 - f * 0.85) * dt;
       const c = d.ctx || bctx;
       c.save();
-      c.globalCompositeOperation = d.ctx ? 'source-over' : 'source-atop';
+      c.globalCompositeOperation = d.ctx ? 'source-over' : atop();
       c.strokeStyle = d.col;
       c.globalAlpha = 0.85;
       c.lineCap = 'round';
@@ -1665,7 +1728,9 @@
       }
     }
     if (hammerSwing < 1) hammerSwing += dt * 7;
+    pmark('u_misc');
     if (mouse.down && tool.hold) tool.hold(dt, mouse.x, mouse.y);
+    pmark('u_tool');
     if (!mouse.down || tool.id !== 'gun') gunHeat = Math.max(0, gunHeat - dt * 1.5);
     muzzle = Math.max(0, muzzle - dt);
     for (let i = fires.length - 1; i >= 0; i--) {
@@ -1693,12 +1758,18 @@
     mouse.lx = mouse.x;
     mouse.ly = mouse.y;
     updateCharges(dt);
+    pmark('u_misc');
     people.update(dt);
+    pmark('u_people');
     updateTermites(dt);
+    pmark('u_termites');
     updateDrips(dt);
+    pmark('u_drips');
     updateParticles(dt);
+    pmark('u_particles');
     updateDebris(dt);
     updateShells(dt);
+    pmark('u_debris');
     updateDock(dt);
     flash.a = Math.max(0, flash.a - dt * 2.4);
     trauma = Math.max(0, trauma - dt * 1.5);
@@ -1717,14 +1788,22 @@
     const ox = s * 26 * K * (Math.sin(now * 53) * 0.6 + Math.sin(now * 31.7 + 1.3) * 0.4);
     const oy = s * 26 * K * (Math.sin(now * 47.3 + 2.1) * 0.6 + Math.sin(now * 29.1 + 0.4) * 0.4);
     const rot = s * 0.012 * Math.sin(now * 37.9);
-    ctx.drawImage(substrate, 0, 0);
+    const shaking = s > 0.0005;
+    if (live) ctx.clearRect(0, 0, W, H);
+    if (shaking) ctx.drawImage(substrate, 0, 0);
     ctx.translate(W / 2 + ox, H / 2 + oy);
     ctx.rotate(rot);
     ctx.translate(-W / 2, -H / 2);
-    ctx.drawImage(substrate, 0, 0);
-    ctx.drawImage(base, 0, 0);
+    if (live) {
+      if (shaking || liveSim) ctx.drawImage(deskSource(), 0, 0, W, H);
+      ctx.drawImage(base, 0, 0);
+      ctx.drawImage(pit, 0, 0);
+    } else {
+      ctx.drawImage(substrate, 0, 0);
+      ctx.drawImage(base, 0, 0);
+    }
     ctx.drawImage(rubble, 0, 0);
-    ctx.drawImage(gore, 0, 0);
+    pmark('r_layers');
 
     ctx.globalCompositeOperation = 'lighter';
     for (const e of embers) {
@@ -1741,21 +1820,37 @@
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
+    pmark('r_glow');
     for (const c of charges) drawCharge(ctx, c);
     for (const t of termites) drawTermite(ctx, t, t.age > t.life ? Math.max(0, 1 - (t.age - t.life)) : 1);
+    pmark('r_actors');
+    let shadowsMade = 0;
     for (const d of debris) {
+      if (d.delay > 0 && !d.floor) {
+        ctx.save();
+        ctx.translate(d.x, d.y);
+        ctx.rotate(d.a);
+        ctx.drawImage(d.cv, -d.ox, -d.oy);
+        ctx.restore();
+        continue;
+      }
+      if (!d.sh && shadowsMade < 3) { chunkShadow(d); shadowsMade++; }
+      if (d.sh) {
+        ctx.save();
+        ctx.translate(d.x, d.y + 8 * K);
+        ctx.rotate(d.a);
+        ctx.drawImage(d.sh, -d.ox - d.shPad, -d.oy - d.shPad);
+        ctx.restore();
+      }
       ctx.save();
       ctx.translate(d.x, d.y);
       ctx.rotate(d.a);
-      if (d.floor || d.delay <= 0) {
-        ctx.shadowColor = 'rgba(0,0,0,0.5)';
-        ctx.shadowBlur = 14 * K;
-        ctx.shadowOffsetY = 8 * K;
-      }
       ctx.drawImage(d.cv, -d.ox, -d.oy);
       ctx.restore();
     }
+    pmark('r_debris');
     people.draw(ctx);
+    pmark('r_people');
     for (const sh of shells) {
       ctx.save();
       ctx.translate(sh.x, sh.y);
@@ -1764,6 +1859,7 @@
       ctx.restore();
     }
     drawParticles(ctx);
+    pmark('r_particles');
 
     ctx.globalCompositeOperation = 'lighter';
     for (const r of rings) {
@@ -1808,6 +1904,7 @@
       ctx.globalAlpha = 1;
     }
     if (mouse.inside && tool.cursor) tool.cursor(ctx, mouse.x, mouse.y);
+    pmark('r_fx');
   }
 
   function drawBeam(ctx) {
@@ -1835,8 +1932,18 @@
     const dt = lastT ? Math.min(1 / 30, Math.max(0, t - lastT)) : 1 / 60;
     lastT = t;
     now += dt;
+    if (prof.on) { prof.cur = {}; prof.t = performance.now(); }
+    const t0 = performance.now();
     update(dt);
     render();
+    if (prof.on) {
+      prof.cur.total = performance.now() - t0;
+      prof.cur.interval = (t - (prof.lastTs || t)) * 1000;
+      prof.lastTs = t;
+      prof.cur.particles = particles.length;
+      prof.cur.debris = debris.length;
+      prof.rows.push(prof.cur);
+    }
     requestAnimationFrame(frame);
   }
 
@@ -1943,10 +2050,15 @@
   function composite() {
     const c = makeCanvas(W, H);
     const g = c.getContext('2d');
-    g.drawImage(substrate, 0, 0);
-    g.drawImage(base, 0, 0);
+    if (live) {
+      g.drawImage(deskSource(), 0, 0, W, H);
+      g.drawImage(base, 0, 0);
+      g.drawImage(pit, 0, 0);
+    } else {
+      g.drawImage(substrate, 0, 0);
+      g.drawImage(base, 0, 0);
+    }
     g.drawImage(rubble, 0, 0);
-    g.drawImage(gore, 0, 0);
     for (const d of debris) {
       if (d.delay > 0 && !d.floor) {
         g.save();
@@ -1963,7 +2075,8 @@
     fade = { cv: composite(), t: 0 };
     bctx.globalCompositeOperation = 'source-over';
     bctx.clearRect(0, 0, W, H);
-    bctx.drawImage(original, 0, 0);
+    if (live) pctx.clearRect(0, 0, W, H);
+    else bctx.drawImage(original, 0, 0);
     rctx.clearRect(0, 0, W, H);
     gctx.clearRect(0, 0, W, H);
     solid.v.fill(1);
@@ -2103,10 +2216,30 @@
     return kept.slice(0, 90).sort((a, b) => a.y - b.y);
   }
 
+  async function startDeskStream() {
+    try {
+      // Without capture exclusion the stream would film this window and feed the damage back into itself.
+      if (!(await host.captureExcluded())) throw new Error('window cannot be hidden from capture');
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+      const v = document.createElement('video');
+      v.muted = true;
+      v.srcObject = stream;
+      await v.play();
+      deskVideo = v;
+    } catch (e) {
+      console.log(`live desktop stream unavailable, using the snapshot: ${e.message}`);
+    }
+  }
+
   async function boot() {
     let info = { png: null, selftest: false };
     try { info = await host.getShot(); } catch (_) { /* fall through to the stand-in desktop */ }
-    selftest = !!info.selftest || new URLSearchParams(location.search).has('selftest');
+    const query = new URLSearchParams(location.search);
+    selftest = !!info.selftest || query.has('selftest');
+    liveSim = query.has('livesim');
+    live = !!info.live || liveSim;
+    vctx = view.getContext('2d', { alpha: live && !liveSim });
+    if (live && !liveSim) document.documentElement.style.background = document.body.style.background = 'transparent';
     let img = null;
     if (info.png) {
       try { img = await createImageBitmap(new Blob([info.png], { type: 'image/png' })); } catch (_) { img = null; }
@@ -2136,12 +2269,19 @@
     else og.drawImage(fakeDesktop(W, H), 0, 0);
     base = makeCanvas(W, H);
     bctx = base.getContext('2d');
-    bctx.drawImage(original, 0, 0);
+    if (!live) bctx.drawImage(original, 0, 0);
     rubble = makeCanvas(W, H);
     rctx = rubble.getContext('2d');
-    gore = makeCanvas(W, H);
-    gctx = gore.getContext('2d');
+    gore = rubble;
+    gctx = rctx;
     buildSubstrate();
+    if (live) {
+      pit = makeCanvas(W, H);
+      pctx = pit.getContext('2d');
+      pitPat = pctx.createPattern(substrate, 'no-repeat');
+      desk = makeCanvas(W, H);
+      if (!liveSim) startDeskStream();
+    }
     buildSampler();
     solid = grid(4 * K);
     solid.v.fill(1);
@@ -2162,12 +2302,35 @@
     window.Wreck = {
       ready: true,
       selectTool: (id) => selectTool(tools.find((t) => t.id === id), true),
-      alphaAt(x, y) { return bctx.getImageData(Math.round(x * SX), Math.round(y * SX), 1, 1).data[3]; },
+      alphaAt(x, y) {
+        const px = Math.round(x * SX), py = Math.round(y * SX);
+        return live ? 255 - pctx.getImageData(px, py, 1, 1).data[3] : bctx.getImageData(px, py, 1, 1).data[3];
+      },
+      live: () => ({ live, liveSim, stream: !!deskVideo }),
+      // Mean brightness of the desktop stream across the middle of the screen, and the share of
+      // sampled points where the stream differs from the snapshot taken before the window opened.
+      streamProbe() {
+        const src = deskSource();
+        if (!live || src === original) return null;
+        const c = makeCanvas(64, 36), g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(src, 0, 0, 64, 36);
+        const a = g.getImageData(0, 0, 64, 36).data;
+        g.drawImage(original, 0, 0, 64, 36);
+        const b = g.getImageData(0, 0, 64, 36).data;
+        let lum = 0, diff = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          lum += (a[i] + a[i + 1] + a[i + 2]) / 3;
+          if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) diff++;
+        }
+        return { lum: Math.round(lum / (a.length / 4)), changed: +(diff / (a.length / 4)).toFixed(3) };
+      },
       rubbleAlphaAt(x, y) { return rctx.getImageData(Math.round(x * SX), Math.round(y * SX), 1, 1).data[3]; },
       counts: () => ({ particles: particles.length, debris: debris.length, shells: shells.length, termites: termites.length, charges: charges.length, drips: drips.length, embers: embers.length }),
       size: () => ({ W, H, K, SX }),
       lastSaved: () => lastSaved,
       sprayColor: () => sprayColor,
+      profStart() { prof.rows = []; prof.lastTs = 0; prof.on = true; },
+      profStop() { prof.on = false; return prof.rows; },
       people: () => people.counts(),
       figs: () => people.figs.map((f) => [Math.round(f.x / SX), Math.round(f.y / SX), f.mode]),
       fake: !img,
