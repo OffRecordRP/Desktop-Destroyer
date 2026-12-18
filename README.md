@@ -4,6 +4,11 @@ A modern desktop destroyer for Windows. It lays a see-through fullscreen layer o
 keep playing and clocks keep ticking under the cracks, and lets you wreck it. Your real desktop, files and windows
 are never touched: press **Esc** and everything is exactly as it was.
 
+### [⬇ Download Wreckspace.exe (Windows, portable, no install)](https://github.com/OffRecordRP/Desktop-Destroyer/releases/latest/download/Wreckspace.exe)
+
+Double-click it to play. Windows SmartScreen may warn because the exe is not code-signed: choose **More info**,
+then **Run anyway**.
+
 ## Tools
 
 | Key | Tool | What it does |
@@ -27,7 +32,7 @@ Gore warning: people bleed, break apart and splat. It is cartoon stick-figure go
 
 ## Run it
 
-Download `Wreckspace.exe` from the releases (portable, no install) and double-click it.
+Download `Wreckspace.exe` from the [latest release](https://github.com/OffRecordRP/Desktop-Destroyer/releases/latest) (portable, no install) and double-click it.
 
 From source (Node 20+):
 
